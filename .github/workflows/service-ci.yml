@@ -147,9 +147,8 @@ jobs:
           args: >
             -Dsonar.organization=${{ inputs.sonar_organization }}
             -Dsonar.projectKey=${{ inputs.sonar_project_key }}
-            -Dsonar.tests=.
+            -Dsonar.sources=.
             -Dsonar.exclusions=${{ steps.go-coverage.outputs.test_patterns }}${{ steps.python-coverage.outputs.test_patterns }}
-            -Dsonar.test.inclusions=${{ steps.go-coverage.outputs.test_patterns }}${{ steps.python-coverage.outputs.test_patterns }}
             ${{ steps.go-coverage.outputs.coverage_arg }}
             ${{ steps.python-coverage.outputs.coverage_arg }}
             -Dsonar.qualitygate.wait=true
