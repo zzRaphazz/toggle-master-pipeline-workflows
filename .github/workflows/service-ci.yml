@@ -72,7 +72,7 @@ jobs:
 
       - name: Test Go service
         if: inputs.language == 'go'
-        run: go test ./...
+        run: go test -coverprofile=coverage.out ./...
 
       - name: Lint Go service
         if: inputs.language == 'go'
@@ -94,14 +94,12 @@ jobs:
 
       - name: Compile and test Python service
         if: inputs.language == 'python'
+        env:
+          COVERAGE_FILE: ${{ runner.temp }}/.coverage
         run: |
           python -m compileall -q .
-          if find . -type f \( -name 'test_*.py' -o -name '*_test.py' \) -print -quit | grep -q .; then
-            python -m pip install --requirement requirements.txt pytest
-            python -m pytest
-          else
-            echo "No Python unit tests found; source compilation passed."
-          fi
+          python -m pip install --requirement requirements.txt pytest pytest-cov==6.0.0
+          python -m pytest -q --cov=app --cov-report=xml:coverage.xml
 
       - name: Install Python lint and security tools
         if: inputs.language == 'python'
@@ -126,6 +124,20 @@ jobs:
             exit 1
           fi
 
+      - name: Configure Go coverage report
+        if: inputs.language == 'go'
+        id: go-coverage
+        run: |
+          echo "coverage_arg=-Dsonar.go.coverage.reportPaths=coverage.out" >> "$GITHUB_OUTPUT"
+          echo "test_patterns=**/*_test.go" >> "$GITHUB_OUTPUT"
+
+      - name: Configure Python coverage report
+        if: inputs.language == 'python'
+        id: python-coverage
+        run: |
+          echo "coverage_arg=-Dsonar.python.coverage.reportPaths=coverage.xml" >> "$GITHUB_OUTPUT"
+          echo "test_patterns=**/test_*.py,**/*_test.py" >> "$GITHUB_OUTPUT"
+
       - name: Scan with SonarCloud
         uses: SonarSource/sonarqube-scan-action@v8.4.1
         env:
@@ -135,6 +147,10 @@ jobs:
           args: >
             -Dsonar.organization=${{ inputs.sonar_organization }}
             -Dsonar.projectKey=${{ inputs.sonar_project_key }}
+            -Dsonar.sources=.
+            -Dsonar.exclusions=${{ steps.go-coverage.outputs.test_patterns }}${{ steps.python-coverage.outputs.test_patterns }}
+            ${{ steps.go-coverage.outputs.coverage_arg }}
+            ${{ steps.python-coverage.outputs.coverage_arg }}
             -Dsonar.qualitygate.wait=true
 
       - name: Scan filesystem dependencies
