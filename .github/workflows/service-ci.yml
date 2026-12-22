@@ -94,6 +94,8 @@ jobs:
 
       - name: Compile and test Python service
         if: inputs.language == 'python'
+        env:
+          COVERAGE_FILE: ${{ runner.temp }}/.coverage
         run: |
           python -m compileall -q .
           python -m pip install --requirement requirements.txt pytest pytest-cov==6.0.0
@@ -125,12 +127,16 @@ jobs:
       - name: Configure Go coverage report
         if: inputs.language == 'go'
         id: go-coverage
-        run: echo "coverage_arg=-Dsonar.go.coverage.reportPaths=coverage.out" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "coverage_arg=-Dsonar.go.coverage.reportPaths=coverage.out" >> "$GITHUB_OUTPUT"
+          echo "test_patterns=**/*_test.go" >> "$GITHUB_OUTPUT"
 
       - name: Configure Python coverage report
         if: inputs.language == 'python'
         id: python-coverage
-        run: echo "coverage_arg=-Dsonar.python.coverage.reportPaths=coverage.xml" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "coverage_arg=-Dsonar.python.coverage.reportPaths=coverage.xml" >> "$GITHUB_OUTPUT"
+          echo "test_patterns=**/test_*.py,**/*_test.py" >> "$GITHUB_OUTPUT"
 
       - name: Scan with SonarCloud
         uses: SonarSource/sonarqube-scan-action@v8.4.1
@@ -141,6 +147,9 @@ jobs:
           args: >
             -Dsonar.organization=${{ inputs.sonar_organization }}
             -Dsonar.projectKey=${{ inputs.sonar_project_key }}
+            -Dsonar.tests=.
+            -Dsonar.exclusions=${{ steps.go-coverage.outputs.test_patterns }}${{ steps.python-coverage.outputs.test_patterns }}
+            -Dsonar.test.inclusions=${{ steps.go-coverage.outputs.test_patterns }}${{ steps.python-coverage.outputs.test_patterns }}
             ${{ steps.go-coverage.outputs.coverage_arg }}
             ${{ steps.python-coverage.outputs.coverage_arg }}
             -Dsonar.qualitygate.wait=true
